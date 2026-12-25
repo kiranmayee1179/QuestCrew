@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS XP_Transactions (
     xp_earned INTEGER NOT NULL,
     reason TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    submission_id TEXT,
     FOREIGN KEY (user_id) REFERENCES Users(user_id),
     FOREIGN KEY (challenge_id) REFERENCES Challenges(challenge_id),
     FOREIGN KEY (task_id) REFERENCES Tasks(task_id)
@@ -104,6 +105,7 @@ CREATE TABLE IF NOT EXISTS XP_Transactions (
 -- Default roles
 INSERT OR IGNORE INTO Roles (role_name)
 VALUES ('Participant'), ('Challenge Creator'), ('Admin');
+
 -- 10. Password Reset Tokens table
 CREATE TABLE IF NOT EXISTS Password_Reset_Tokens (
     reset_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -114,6 +116,7 @@ CREATE TABLE IF NOT EXISTS Password_Reset_Tokens (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES Users(user_id)
 );
+
 -- 11. Team Invitations table
 CREATE TABLE IF NOT EXISTS Team_Invitations (
     invitation_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -123,10 +126,8 @@ CREATE TABLE IF NOT EXISTS Team_Invitations (
     status TEXT DEFAULT 'PENDING'
         CHECK (status IN ('PENDING', 'ACCEPTED', 'REJECTED')),
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-
     FOREIGN KEY (team_id) REFERENCES Teams(team_id),
     FOREIGN KEY (sender_id) REFERENCES Users(user_id),
     FOREIGN KEY (receiver_id) REFERENCES Users(user_id),
-
     UNIQUE (team_id, receiver_id)
 );
