@@ -1,6 +1,4 @@
 
-const sqlite3 = require("sqlite3").verbose();
-const { open } = require("sqlite");
 const path = require("path");
 
 const dbPath = process.env.SQLITE_DB_PATH ||
@@ -23,7 +21,6 @@ const connectDB = async () => {
 
             console.log("Turso cloud database connected successfully!");
 
-            // Preserve the existing SQLite interface
             const normalizeArgs = (params) => {
                 if (
                     params.length === 1 &&
@@ -88,6 +85,10 @@ const connectDB = async () => {
         }
 
         // LOCAL DATABASE: SQLITE
+        // Load native SQLite modules only when needed.
+        const sqlite3 = require("sqlite3").verbose();
+        const { open } = require("sqlite");
+
         const db = await open({
             filename: dbPath,
             driver: sqlite3.Database
