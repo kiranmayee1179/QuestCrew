@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Build files
+frontend/dist/
+backend/dist/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local database
+backend/database/*.db
+backend/database/*.db-shm
+backend/database/*.db-wal
+
+# Uploaded files
+backend/uploads/*
+backend/reports/*.csv
