@@ -1,11 +1,24 @@
 
+// CHECK CHALLENGE MANAGEMENT PERMISSION
+const canManageChallenge = (user, challenge) => {
+    const isAdmin =
+        Array.isArray(user.roles) &&
+        user.roles.includes("Admin");
+
+    const isCreator =
+        Number(challenge.creator_id) === Number(user.userId);
+
+    return isAdmin || isCreator;
+};
+
+
+// JOIN CHALLENGE
 const joinChallenge = async (req, res) => {
     try {
         const db = req.app.locals.db;
         const userId = req.user.userId;
         const challengeId = req.params.id;
 
-        // Check whether challenge exists
         const challenge = await db.get(
             "SELECT * FROM Challenges WHERE challenge_id = ?",
             [challengeId]
@@ -17,7 +30,6 @@ const joinChallenge = async (req, res) => {
             });
         }
 
-        // Check challenge dates
         const today = new Date().toISOString().split("T")[0];
 
         if (today > challenge.end_date) {
@@ -26,7 +38,6 @@ const joinChallenge = async (req, res) => {
             });
         }
 
-        // Prevent duplicate registration
         const existingRegistration = await db.get(
             `SELECT * FROM Registrations
              WHERE user_id = ? AND challenge_id = ?`,
@@ -39,7 +50,6 @@ const joinChallenge = async (req, res) => {
             });
         }
 
-        // Check participant limit
         if (challenge.max_participants !== null) {
             const result = await db.get(
                 `SELECT COUNT(*) AS count
@@ -55,7 +65,6 @@ const joinChallenge = async (req, res) => {
             }
         }
 
-        // Register user
         const result = await db.run(
             `INSERT INTO Registrations
              (user_id, challenge_id, team_id)
@@ -74,17 +83,18 @@ const joinChallenge = async (req, res) => {
         console.error("Join challenge error:", error.message);
 
         return res.status(500).json({
-            message: "Server error while joining challenge"
+            message: "Server error while joining the challenge"
         });
     }
 };
 
+
+// GET CHALLENGE PARTICIPANTS
 const getChallengeParticipants = async (req, res) => {
     try {
         const db = req.app.locals.db;
         const challengeId = req.params.id;
 
-        // Check whether challenge exists
         const challenge = await db.get(
             "SELECT * FROM Challenges WHERE challenge_id = ?",
             [challengeId]
@@ -96,15 +106,24 @@ const getChallengeParticipants = async (req, res) => {
             });
         }
 
-        // Get registered participants
+        // Only Admin or challenge creator can view members
+        if (!canManageChallenge(req.user, challenge)) {
+            return res.status(403).json({
+                message: "Only the challenge creator or Admin can view participants"
+            });
+        }
+
         const participants = await db.all(
             `SELECT
-                u.user_id,
+                r.registration_id,
+                r.user_id,
                 u.name,
                 u.email,
+                r.team_id,
                 r.registered_at
              FROM Registrations r
-             JOIN Users u ON r.user_id = u.user_id
+             JOIN Users u
+             ON r.user_id = u.user_id
              WHERE r.challenge_id = ?
              ORDER BY r.registered_at ASC`,
             [challengeId]
@@ -113,6 +132,7 @@ const getChallengeParticipants = async (req, res) => {
         return res.status(200).json({
             message: "Participants retrieved successfully",
             challengeId: Number(challengeId),
+            challengeTitle: challenge.title,
             totalParticipants: participants.length,
             participants
         });
@@ -126,13 +146,14 @@ const getChallengeParticipants = async (req, res) => {
     }
 };
 
+
+// LEAVE CHALLENGE
 const leaveChallenge = async (req, res) => {
     try {
         const db = req.app.locals.db;
         const userId = req.user.userId;
         const challengeId = req.params.id;
 
-        // Check whether challenge exists
         const challenge = await db.get(
             "SELECT * FROM Challenges WHERE challenge_id = ?",
             [challengeId]
@@ -144,7 +165,6 @@ const leaveChallenge = async (req, res) => {
             });
         }
 
-        // Check whether user has joined
         const registration = await db.get(
             `SELECT * FROM Registrations
              WHERE user_id = ? AND challenge_id = ?`,
@@ -157,7 +177,6 @@ const leaveChallenge = async (req, res) => {
             });
         }
 
-        // Remove registration
         await db.run(
             `DELETE FROM Registrations
              WHERE user_id = ? AND challenge_id = ?`,
@@ -172,10 +191,13 @@ const leaveChallenge = async (req, res) => {
         console.error("Leave challenge error:", error.message);
 
         return res.status(500).json({
-            message: "Server error while leaving challenge"
+            message: "Server error while leaving the challenge"
         });
     }
 };
+
+
+// GET MY REGISTRATIONS
 const getMyRegistrations = async (req, res) => {
     try {
         const db = req.app.locals.db;
@@ -213,10 +235,10 @@ const getMyRegistrations = async (req, res) => {
     }
 };
 
+
 module.exports = {
     joinChallenge,
     getChallengeParticipants,
     leaveChallenge,
     getMyRegistrations
 };
-

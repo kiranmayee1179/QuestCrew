@@ -1,6 +1,19 @@
 
 const Notification = require("../models/Notification");
 
+// CHECK CHALLENGE MANAGEMENT PERMISSION
+const canManageChallenge = (user, challenge) => {
+    const isAdmin =
+        Array.isArray(user.roles) &&
+        user.roles.includes("Admin");
+
+    const isCreator =
+        Number(challenge.creator_id) === Number(user.userId);
+
+    return isAdmin || isCreator;
+};
+
+
 // CREATE CHALLENGE
 const createChallenge = async (req, res) => {
     try {
@@ -202,7 +215,8 @@ const updateChallenge = async (req, res) => {
             });
         }
 
-        if (challenge.creator_id !== req.user.userId) {
+        // Admin or challenge creator can update
+        if (!canManageChallenge(req.user, challenge)) {
             return res.status(403).json({
                 message: "You are not authorized to update this challenge"
             });
@@ -279,7 +293,6 @@ const deleteChallenge = async (req, res) => {
     try {
         const db = req.app.locals.db;
         const challengeId = req.params.id;
-        const userId = req.user.userId;
 
         const challenge = await db.get(
             "SELECT * FROM Challenges WHERE challenge_id = ?",
@@ -292,19 +305,24 @@ const deleteChallenge = async (req, res) => {
             });
         }
 
-        if (Number(challenge.creator_id) !== Number(userId)) {
+        // Admin or challenge creator can delete
+        if (!canManageChallenge(req.user, challenge)) {
             return res.status(403).json({
                 message: "You are not allowed to delete this challenge"
             });
         }
 
         const registrations = await db.get(
-            "SELECT COUNT(*) AS count FROM Registrations WHERE challenge_id = ?",
+            `SELECT COUNT(*) AS count
+             FROM Registrations
+             WHERE challenge_id = ?`,
             [challengeId]
         );
 
         const tasks = await db.get(
-            "SELECT COUNT(*) AS count FROM Tasks WHERE challenge_id = ?",
+            `SELECT COUNT(*) AS count
+             FROM Tasks
+             WHERE challenge_id = ?`,
             [challengeId]
         );
 

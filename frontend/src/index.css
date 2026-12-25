@@ -6383,3 +6383,173 @@ body {
     height: 30px !important;
     stroke-width: 2.4 !important;
 }
+
+
+/* =========================================
+   QUESTCREW - TASK MANAGEMENT
+   DARK NAVY + PREMIUM PURPLE THEME
+========================================= */
+
+.task-management-form {
+    width: 100%;
+    margin: 22px 0;
+    padding: 25px 28px;
+    background: linear-gradient(145deg, #191f3b, #151a32) !important;
+    border: 1px solid #343d60 !important;
+    border-radius: 18px;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.25);
+}
+
+/* Form Heading */
+
+.task-management-form h3 {
+    color: #f5f0ff;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 22px;
+}
+
+/* Labels */
+
+.task-management-form label {
+    display: block;
+    color: #c4a5ff;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 9px;
+}
+
+/* Inputs */
+
+.task-management-form input,
+.task-management-form textarea {
+    width: 100%;
+    padding: 13px 15px;
+    margin-bottom: 17px;
+    background: #10162d !important;
+    border: 1px solid #343d60 !important;
+    border-radius: 10px;
+    color: #f5f0ff !important;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: all 0.25s ease;
+}
+
+.task-management-form input::placeholder,
+.task-management-form textarea::placeholder {
+    color: #737e9f;
+}
+
+.task-management-form input:focus,
+.task-management-form textarea:focus {
+    border-color: #a78bfa !important;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+}
+
+.task-management-form textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+/* Buttons */
+
+.task-management-form button {
+    padding: 12px 22px;
+    background: linear-gradient(135deg, #7c3aed, #9333ea, #a855f7) !important;
+    color: #ffffff !important;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    box-shadow: 0 5px 15px rgba(124, 58, 237, 0.2);
+}
+
+.task-management-form button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(139, 92, 246, 0.35);
+}
+
+.task-management-form button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Management Actions */
+
+.manage-challenge-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+}
+
+/* View Members */
+
+.view-members-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 12px 19px;
+    background: linear-gradient(135deg, #7c3aed, #9333ea);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.25s ease;
+}
+
+.view-members-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(139, 92, 246, 0.3);
+}
+
+/* Task Card Actions */
+
+.challenge-task-card > .manage-challenge-actions {
+    padding-top: 15px;
+    border-top: 1px solid #303958;
+}
+
+/* Leave Button */
+
+.challenge-task-card .leave-challenge-btn {
+    padding: 12px 19px;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ff8b8b;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.25s ease;
+}
+
+.challenge-task-card .leave-challenge-btn:hover {
+    background: rgba(239, 68, 68, 0.22);
+}
+
+/* Feedback */
+
+.challenge-tasks-section > .challenge-feedback {
+    margin: 15px 0;
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+    .task-management-form {
+        padding: 18px;
+    }
+
+    .manage-challenge-actions {
+        gap: 9px;
+    }
+}

@@ -11,7 +11,13 @@ import {
     Upload,
     ArrowLeft,
     Clock3,
-    Sparkles
+    Sparkles,
+    X,
+    Eye,
+    Plus,
+    Pencil,
+    Trash2,
+    Save
 } from "lucide-react";
 
 import { AuthContext } from "../context/AuthContext";
@@ -21,7 +27,7 @@ import Sidebar from "../components/Sidebar";
 
 function ChallengeDetails() {
     const { id } = useParams();
-    const { token } = useContext(AuthContext);
+    const { token, user } = useContext(AuthContext);
     const navigate = useNavigate();
 
     const [challenge, setChallenge] = useState(null);
@@ -39,7 +45,34 @@ function ChallengeDetails() {
     const [submittingTask, setSubmittingTask] = useState(null);
     const [submissionMessages, setSubmissionMessages] = useState({});
 
-    // Fetch challenge details
+    // Task management
+    const [showTaskForm, setShowTaskForm] = useState(false);
+    const [editingTaskId, setEditingTaskId] = useState(null);
+    const [taskSaving, setTaskSaving] = useState(false);
+    const [taskManagementMessage, setTaskManagementMessage] = useState("");
+    const [taskManagementError, setTaskManagementError] = useState("");
+
+    const [newTask, setNewTask] = useState({
+        title: "",
+        description: "",
+        xp_reward: 10
+    });
+
+    // Participants
+    const [participants, setParticipants] = useState([]);
+    const [participantsLoading, setParticipantsLoading] = useState(false);
+    const [showParticipants, setShowParticipants] = useState(false);
+    const [participantsError, setParticipantsError] = useState("");
+
+    // Permissions
+    const isAdmin = user?.roles?.includes("Admin");
+
+    const isCreator =
+        Number(challenge?.creator_id) === Number(user?.userId);
+
+    const canManageChallenge = isAdmin || isCreator;
+
+    // Fetch challenge
     useEffect(() => {
         const fetchChallenge = async () => {
             try {
@@ -52,10 +85,13 @@ function ChallengeDetails() {
                 const data = await response.json();
 
                 if (!response.ok) {
-                    throw new Error(data.message || "Unable to load challenge");
+                    throw new Error(
+                        data.message || "Unable to load challenge"
+                    );
                 }
 
                 setChallenge(data.challenge || data);
+
             } catch (err) {
                 setError(err.message);
             } finally {
@@ -66,34 +102,37 @@ function ChallengeDetails() {
         fetchChallenge();
     }, [id]);
 
-    // Fetch challenge tasks
-    useEffect(() => {
-        const fetchTasks = async () => {
-            setTasksLoading(true);
+    // Fetch tasks
+    const fetchTasks = async () => {
+        setTasksLoading(true);
 
-            try {
-                const response = await fetch(
-                    `${API_BASE_URL}/tasks/${id}`
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/tasks/${id}`
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Unable to load tasks"
                 );
-
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.message || "Unable to load tasks");
-                }
-
-                setTasks(data.tasks || []);
-            } catch (err) {
-                console.error("Tasks loading error:", err.message);
-            } finally {
-                setTasksLoading(false);
             }
-        };
 
+            setTasks(data.tasks || []);
+
+        } catch (err) {
+            console.error("Tasks loading error:", err.message);
+        } finally {
+            setTasksLoading(false);
+        }
+    };
+
+    useEffect(() => {
         fetchTasks();
     }, [id]);
 
-    // Update individual task form
+    // Update submission form
     const updateTaskForm = (taskId, field, value) => {
         setTaskForms((previous) => ({
             ...previous,
@@ -104,7 +143,7 @@ function ChallengeDetails() {
         }));
     };
 
-    // Join challenge
+    // JOIN CHALLENGE
     const handleJoinChallenge = async () => {
         setJoining(true);
         setMessage("");
@@ -128,6 +167,7 @@ function ChallengeDetails() {
             }
 
             setMessage(data.message || "Successfully joined the challenge!");
+
         } catch (err) {
             setError(err.message);
         } finally {
@@ -135,7 +175,7 @@ function ChallengeDetails() {
         }
     };
 
-    // Leave challenge
+    // LEAVE CHALLENGE
     const handleLeaveChallenge = async () => {
         setLeaving(true);
         setMessage("");
@@ -159,6 +199,7 @@ function ChallengeDetails() {
             }
 
             setMessage(data.message || "Successfully left the challenge!");
+
         } catch (err) {
             setError(err.message);
         } finally {
@@ -166,14 +207,192 @@ function ChallengeDetails() {
         }
     };
 
-    // Submit task proof
+    // VIEW PARTICIPANTS
+    const fetchParticipants = async () => {
+        setParticipantsLoading(true);
+        setParticipantsError("");
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/registrations/${id}/participants`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Unable to load participants"
+                );
+            }
+
+            setParticipants(data.participants || []);
+            setShowParticipants(true);
+
+        } catch (err) {
+            setParticipantsError(err.message);
+            setShowParticipants(true);
+        } finally {
+            setParticipantsLoading(false);
+        }
+    };
+
+    // RESET TASK FORM
+    const resetTaskForm = () => {
+        setNewTask({
+            title: "",
+            description: "",
+            xp_reward: 10
+        });
+
+        setEditingTaskId(null);
+        setShowTaskForm(false);
+    };
+
+    // OPEN ADD TASK FORM
+    const openAddTaskForm = () => {
+        resetTaskForm();
+        setTaskManagementMessage("");
+        setTaskManagementError("");
+        setShowTaskForm(true);
+    };
+
+    // OPEN EDIT TASK FORM
+    const openEditTaskForm = (task) => {
+        setNewTask({
+            title: task.title || "",
+            description: task.description || "",
+            xp_reward: task.xp_reward ?? 10
+        });
+
+        setEditingTaskId(task.task_id);
+        setTaskManagementMessage("");
+        setTaskManagementError("");
+        setShowTaskForm(true);
+    };
+
+    // CREATE OR UPDATE TASK
+    const handleSaveTask = async (e) => {
+        e.preventDefault();
+
+        setTaskManagementMessage("");
+        setTaskManagementError("");
+
+        if (!newTask.title.trim()) {
+            setTaskManagementError("Task title is required.");
+            return;
+        }
+
+        const reward = Number(newTask.xp_reward);
+
+        if (!Number.isInteger(reward) || reward < 0) {
+            setTaskManagementError(
+                "XP reward must be a non-negative integer."
+            );
+            return;
+        }
+
+        setTaskSaving(true);
+
+        try {
+            const isEditing = Boolean(editingTaskId);
+
+            const url = isEditing
+                ? `${API_BASE_URL}/tasks/edit/${editingTaskId}`
+                : `${API_BASE_URL}/tasks/${id}`;
+
+            const response = await fetch(url, {
+                method: isEditing ? "PUT" : "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    title: newTask.title.trim(),
+                    description: newTask.description,
+                    xp_reward: reward
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Unable to save task");
+            }
+
+            resetTaskForm();
+            await fetchTasks();
+
+            setTaskManagementMessage(
+                data.message ||
+                (isEditing
+                    ? "Task updated successfully!"
+                    : "Task created successfully!")
+            );
+
+        } catch (err) {
+            setTaskManagementError(err.message);
+        } finally {
+            setTaskSaving(false);
+        }
+    };
+
+    // DELETE TASK
+    const handleDeleteTask = async (taskId) => {
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this task? This action cannot be undone."
+        );
+
+        if (!confirmed) return;
+
+        setTaskManagementMessage("");
+        setTaskManagementError("");
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/tasks/delete/${taskId}`,
+                {
+                    method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Unable to delete task");
+            }
+
+            if (editingTaskId === taskId) {
+                resetTaskForm();
+            }
+
+            await fetchTasks();
+
+            setTaskManagementMessage(
+                data.message || "Task deleted successfully!"
+            );
+
+        } catch (err) {
+            setTaskManagementError(err.message);
+        }
+    };
+
+    // SUBMIT TASK PROOF
     const handleSubmitTask = async (taskId) => {
         const form = taskForms[taskId] || {};
 
         if (!form.description?.trim() || !form.proof) {
             setSubmissionMessages((previous) => ({
                 ...previous,
-                [taskId]: "Please enter a description and select a proof file."
+                [taskId]:
+                    "Please enter a description and select a proof file."
             }));
             return;
         }
@@ -261,7 +480,7 @@ function ChallengeDetails() {
                         </div>
                     )}
 
-                    {!loading && error && (
+                    {!loading && error && !challenge && (
                         <div className="challenge-error-panel">
                             {error}
                         </div>
@@ -269,7 +488,7 @@ function ChallengeDetails() {
 
                     {!loading && challenge && (
                         <>
-                            {/* Page Heading */}
+                            {/* PAGE HEADING */}
                             <div className="details-heading">
                                 <button
                                     className="details-back-btn"
@@ -298,7 +517,7 @@ function ChallengeDetails() {
                                 </div>
                             </div>
 
-                            {/* Challenge Overview */}
+                            {/* CHALLENGE OVERVIEW */}
                             <section className="challenge-overview-card">
 
                                 <div className="overview-top">
@@ -321,16 +540,13 @@ function ChallengeDetails() {
                                     </p>
                                 </div>
 
-                                {/* Challenge Information */}
                                 <div className="challenge-info-grid">
 
                                     <div className="challenge-info-item">
                                         <div className="challenge-info-icon">
                                             <CalendarDays size={19} />
                                         </div>
-
                                         <small>START DATE</small>
-
                                         <strong>
                                             {formatDate(challenge.start_date)}
                                         </strong>
@@ -340,9 +556,7 @@ function ChallengeDetails() {
                                         <div className="challenge-info-icon">
                                             <Clock3 size={19} />
                                         </div>
-
                                         <small>END DATE</small>
-
                                         <strong>
                                             {formatDate(challenge.end_date)}
                                         </strong>
@@ -352,9 +566,7 @@ function ChallengeDetails() {
                                         <div className="challenge-info-icon">
                                             <Users size={19} />
                                         </div>
-
                                         <small>MAX PARTICIPANTS</small>
-
                                         <strong>
                                             {challenge.max_participants || "Unlimited"}
                                         </strong>
@@ -364,9 +576,7 @@ function ChallengeDetails() {
                                         <div className="challenge-info-icon">
                                             <UserRound size={19} />
                                         </div>
-
                                         <small>PARTICIPATION</small>
-
                                         <strong>
                                             {challenge.participation_type}
                                         </strong>
@@ -374,16 +584,13 @@ function ChallengeDetails() {
 
                                 </div>
 
-                                {/* XP Reward */}
                                 <div className="overview-reward">
                                     <div>
                                         <small>CHALLENGE REWARD</small>
-
-                                        <h2>
-                                            {challenge.xp_reward} XP
-                                        </h2>
-
-                                        <span>Complete the challenge and earn rewards</span>
+                                        <h2>{challenge.xp_reward} XP</h2>
+                                        <span>
+                                            Complete the challenge and earn rewards
+                                        </span>
                                     </div>
 
                                     <div className="overview-reward-icon">
@@ -391,7 +598,7 @@ function ChallengeDetails() {
                                     </div>
                                 </div>
 
-                                {/* Challenge Actions */}
+                                {/* JOIN / LEAVE */}
                                 <div className="challenge-action-buttons">
 
                                     <button
@@ -400,10 +607,7 @@ function ChallengeDetails() {
                                         disabled={joining || leaving}
                                     >
                                         <Rocket size={17} />
-
-                                        {joining
-                                            ? "Joining..."
-                                            : "Join Challenge"}
+                                        {joining ? "Joining..." : "Join Challenge"}
                                     </button>
 
                                     <button
@@ -411,12 +615,28 @@ function ChallengeDetails() {
                                         onClick={handleLeaveChallenge}
                                         disabled={leaving || joining}
                                     >
-                                        {leaving
-                                            ? "Leaving..."
-                                            : "Leave Challenge"}
+                                        {leaving ? "Leaving..." : "Leave Challenge"}
                                     </button>
 
                                 </div>
+
+                                {/* MANAGEMENT ACTIONS */}
+                                {canManageChallenge && (
+                                    <div className="manage-challenge-actions">
+
+                                        <button
+                                            className="view-members-btn"
+                                            onClick={fetchParticipants}
+                                            disabled={participantsLoading}
+                                        >
+                                            <Eye size={18} />
+                                            {participantsLoading
+                                                ? "Loading Members..."
+                                                : "View Members"}
+                                        </button>
+
+                                    </div>
+                                )}
 
                                 {message && (
                                     <div className="challenge-feedback success-feedback">
@@ -424,7 +644,7 @@ function ChallengeDetails() {
                                     </div>
                                 )}
 
-                                {error && (
+                                {error && challenge && (
                                     <div className="challenge-feedback error-feedback">
                                         {error}
                                     </div>
@@ -432,7 +652,92 @@ function ChallengeDetails() {
 
                             </section>
 
-                            {/* Tasks Section */}
+                            {/* PARTICIPANTS */}
+                            {canManageChallenge && showParticipants && (
+                                <section className="challenge-tasks-section">
+
+                                    <div className="tasks-heading">
+                                        <div>
+                                            <span className="section-tag">
+                                                CHALLENGE MANAGEMENT
+                                            </span>
+                                            <h2>Challenge Members</h2>
+                                            <p>
+                                                Registered participants in this challenge.
+                                            </p>
+                                        </div>
+
+                                        <div className="task-count">
+                                            <Users size={17} />
+                                            {participants.length} Members
+                                        </div>
+                                    </div>
+
+                                    {participantsError && (
+                                        <div className="challenge-feedback error-feedback">
+                                            {participantsError}
+                                        </div>
+                                    )}
+
+                                    {participants.length === 0 ? (
+                                        <div className="empty-challenges">
+                                            <Users size={30} />
+                                            <h3>No Members Yet</h3>
+                                            <p>
+                                                Nobody has joined this challenge yet.
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="challenge-task-list">
+                                            {participants.map((participant) => (
+                                                <div
+                                                    className="challenge-task-card"
+                                                    key={participant.registration_id}
+                                                >
+                                                    <div className="task-title-row">
+                                                        <h3>{participant.name}</h3>
+                                                        <UserRound size={21} />
+                                                    </div>
+
+                                                    <p>
+                                                        <strong>Email:</strong>{" "}
+                                                        {participant.email}
+                                                    </p>
+
+                                                    <p>
+                                                        <strong>Registration ID:</strong>{" "}
+                                                        {participant.registration_id}
+                                                    </p>
+
+                                                    <p>
+                                                        <strong>Team ID:</strong>{" "}
+                                                        {participant.team_id || "Not assigned"}
+                                                    </p>
+
+                                                    <p>
+                                                        <strong>Joined:</strong>{" "}
+                                                        {formatDate(participant.registered_at)}
+                                                    </p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    <button
+                                        className="leave-challenge-btn"
+                                        onClick={() => {
+                                            setShowParticipants(false);
+                                            setParticipantsError("");
+                                        }}
+                                    >
+                                        <X size={17} />
+                                        Close Members
+                                    </button>
+
+                                </section>
+                            )}
+
+                            {/* CHALLENGE TASKS */}
                             <section className="challenge-tasks-section">
 
                                 <div className="tasks-heading">
@@ -440,9 +745,7 @@ function ChallengeDetails() {
                                         <span className="section-tag">
                                             COMPLETE AND EARN
                                         </span>
-
                                         <h2>Challenge Tasks</h2>
-
                                         <p>
                                             Complete each task and submit your
                                             proof to earn XP.
@@ -454,6 +757,122 @@ function ChallengeDetails() {
                                         {tasks.length} Tasks
                                     </div>
                                 </div>
+
+                                {/* TASK MANAGEMENT MESSAGES */}
+                                {taskManagementMessage && (
+                                    <div className="challenge-feedback success-feedback">
+                                        {taskManagementMessage}
+                                    </div>
+                                )}
+
+                                {taskManagementError && (
+                                    <div className="challenge-feedback error-feedback">
+                                        {taskManagementError}
+                                    </div>
+                                )}
+
+                                {/* ADD TASK BUTTON */}
+                                {canManageChallenge && (
+                                    <div className="manage-challenge-actions">
+                                        <button
+                                            className="view-members-btn"
+                                            onClick={openAddTaskForm}
+                                        >
+                                            <Plus size={18} />
+                                            Add New Task
+                                        </button>
+                                    </div>
+                                )}
+
+                                {/* ADD / EDIT TASK FORM */}
+                                {canManageChallenge && showTaskForm && (
+                                    <form
+                                        className="task-submission-form task-management-form"
+                                        onSubmit={handleSaveTask}
+                                    >
+                                        <div className="task-submission-heading">
+                                            {editingTaskId
+                                                ? <Pencil size={19} />
+                                                : <Plus size={19} />
+                                            }
+
+                                            <h4>
+                                                {editingTaskId
+                                                    ? "Edit Task"
+                                                    : "Create New Task"
+                                                }
+                                            </h4>
+                                        </div>
+
+                                        <input
+                                            type="text"
+                                            placeholder="Enter task title"
+                                            value={newTask.title}
+                                            onChange={(e) =>
+                                                setNewTask({
+                                                    ...newTask,
+                                                    title: e.target.value
+                                                })
+                                            }
+                                            required
+                                        />
+
+                                        <textarea
+                                            placeholder="Enter task description"
+                                            value={newTask.description}
+                                            onChange={(e) =>
+                                                setNewTask({
+                                                    ...newTask,
+                                                    description: e.target.value
+                                                })
+                                            }
+                                        />
+
+                                        <label>
+                                            XP Reward
+                                        </label>
+
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            value={newTask.xp_reward}
+                                            onChange={(e) =>
+                                                setNewTask({
+                                                    ...newTask,
+                                                    xp_reward: e.target.value
+                                                })
+                                            }
+                                            required
+                                        />
+
+                                        <div className="manage-challenge-actions">
+                                            <button
+                                                type="submit"
+                                                className="submit-proof-btn"
+                                                disabled={taskSaving}
+                                            >
+                                                <Save size={17} />
+                                                {taskSaving
+                                                    ? "Saving..."
+                                                    : editingTaskId
+                                                        ? "Update Task"
+                                                        : "Create Task"
+                                                }
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="leave-challenge-btn"
+                                                onClick={resetTaskForm}
+                                                disabled={taskSaving}
+                                            >
+                                                <X size={17} />
+                                                Cancel
+                                            </button>
+                                        </div>
+                                    </form>
+                                )}
 
                                 {tasksLoading && (
                                     <div className="challenge-loading">
@@ -468,10 +887,11 @@ function ChallengeDetails() {
                                         </div>
 
                                         <h3>No tasks available</h3>
-
                                         <p>
-                                            The challenge creator has not
-                                            added any tasks yet.
+                                            {canManageChallenge
+                                                ? "Add your first task using the Add New Task button."
+                                                : "The challenge creator has not added any tasks yet."
+                                            }
                                         </p>
                                     </div>
                                 )}
@@ -480,8 +900,11 @@ function ChallengeDetails() {
                                     <div className="challenge-task-list">
 
                                         {tasks.map((task, index) => {
-                                            const form = taskForms[task.task_id] || {};
-                                            const isSubmitting = submittingTask === task.task_id;
+                                            const form =
+                                                taskForms[task.task_id] || {};
+
+                                            const isSubmitting =
+                                                submittingTask === task.task_id;
 
                                             return (
                                                 <div
@@ -508,15 +931,41 @@ function ChallengeDetails() {
                                                         {task.description}
                                                     </p>
 
-                                                    {/* Task Submission */}
+                                                    {/* EDIT / DELETE */}
+                                                    {canManageChallenge && (
+                                                        <div className="manage-challenge-actions">
+
+                                                            <button
+                                                                type="button"
+                                                                className="view-members-btn"
+                                                                onClick={() =>
+                                                                    openEditTaskForm(task)
+                                                                }
+                                                            >
+                                                                <Pencil size={17} />
+                                                                Edit Task
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                className="leave-challenge-btn"
+                                                                onClick={() =>
+                                                                    handleDeleteTask(task.task_id)
+                                                                }
+                                                            >
+                                                                <Trash2 size={17} />
+                                                                Delete Task
+                                                            </button>
+
+                                                        </div>
+                                                    )}
+
+                                                    {/* SUBMIT PROOF */}
                                                     <div className="task-submission-form">
 
                                                         <div className="task-submission-heading">
                                                             <Upload size={19} />
-
-                                                            <h4>
-                                                                Submit Your Proof
-                                                            </h4>
+                                                            <h4>Submit Your Proof</h4>
                                                         </div>
 
                                                         <textarea
@@ -562,10 +1011,10 @@ function ChallengeDetails() {
                                                             disabled={isSubmitting}
                                                         >
                                                             <FileCheck size={17} />
-
                                                             {isSubmitting
                                                                 ? "Submitting..."
-                                                                : "Submit Task Proof"}
+                                                                : "Submit Task Proof"
+                                                            }
                                                         </button>
 
                                                         {submissionMessages[task.task_id] && (
