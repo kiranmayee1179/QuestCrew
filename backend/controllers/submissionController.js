@@ -1,7 +1,60 @@
 
 const Submission = require("../models/Submission");
 const ActivityLog = require("../models/ActivityLog");
+const Streak = require("../models/Streak");
 
+const {
+    getIndiaDate,
+    getPreviousDate
+} = require("../utils/streakUtils");
+
+// UPDATE USER STREAK
+const updateUserStreak = async (userId) => {
+    const today = getIndiaDate();
+
+    let streak = await Streak.findOne({ userId });
+
+    // First successful proof submission
+    if (!streak) {
+        await Streak.create({
+            userId,
+            currentStreak: 1,
+            longestStreak: 1,
+            lastSubmissionDate: today,
+            activeDates: [today]
+        });
+
+        return;
+    }
+
+    // Multiple submissions on the same day count only once
+    if (streak.lastSubmissionDate === today) {
+        return;
+    }
+
+    const yesterday = getPreviousDate(today);
+
+    if (streak.lastSubmissionDate === yesterday) {
+        streak.currentStreak += 1;
+    } else {
+        streak.currentStreak = 1;
+    }
+
+    streak.longestStreak = Math.max(
+        streak.longestStreak,
+        streak.currentStreak
+    );
+
+    streak.lastSubmissionDate = today;
+
+    if (!streak.activeDates.includes(today)) {
+        streak.activeDates.push(today);
+    }
+
+    await streak.save();
+};
+
+// SUBMIT TASK
 const submitTask = async (req, res) => {
     try {
         const db = req.app.locals.db;
@@ -10,7 +63,6 @@ const submitTask = async (req, res) => {
 
         const { description } = req.body || {};
 
-        // Check whether task exists
         const task = await db.get(
             `SELECT t.*, c.end_date, c.challenge_id
              FROM Tasks t
@@ -25,7 +77,6 @@ const submitTask = async (req, res) => {
             });
         }
 
-        // Check whether user joined the challenge
         const registration = await db.get(
             `SELECT * FROM Registrations
              WHERE user_id = ? AND challenge_id = ?`,
@@ -38,7 +89,6 @@ const submitTask = async (req, res) => {
             });
         }
 
-        // Check submission details
         if (!req.file) {
             return res.status(400).json({
                 message: "Proof file is required"
@@ -51,7 +101,6 @@ const submitTask = async (req, res) => {
             });
         }
 
-        // Save submission in MongoDB
         const submission = await Submission.create({
             userId,
             challengeId: task.challenge_id,
@@ -61,16 +110,24 @@ const submitTask = async (req, res) => {
             status: "PENDING"
         });
 
-        // Record activity
         await ActivityLog.create({
             userId,
             activity: "TASK_SUBMITTED",
             description: `Submitted task ${task.task_id}`
         });
 
+        // Update streak after successful proof submission
+        try {
+            await updateUserStreak(userId);
+        } catch (streakError) {
+            console.error("Streak update error:", streakError.message);
+        }
+
         return res.status(201).json({
             message: "Task submitted successfully",
-            submissionId: submission._id ? submission._id.toString() : "ID_NOT_FOUND",
+            submissionId: submission._id
+                ? submission._id.toString()
+                : "ID_NOT_FOUND",
             status: submission.status
         });
 
@@ -78,16 +135,18 @@ const submitTask = async (req, res) => {
         console.error("Submit task error:", error.message);
 
         return res.status(500).json({
-            message: "Server error while submitting task"
+            message: "Server error while submitting a task"
         });
     }
 };
+
+// GET MY ACHIEVEMENTS
 const getMyAchievements = async (req, res) => {
     try {
         const userId = req.user.userId;
 
         const approvedSubmissions = await Submission.find({
-            userId: userId,
+            userId,
             status: "APPROVED"
         }).sort({ submittedAt: -1 });
 

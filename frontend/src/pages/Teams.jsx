@@ -27,26 +27,69 @@ function Teams() {
         Authorization: `Bearer ${token}`
     };
 
-    useEffect(() => {
-        const fetchChallenges = async () => {
-            try {
-                const response = await fetch(`${API_BASE_URL}/challenges`);
-                const data = await response.json();
+   useEffect(() => {
+    const fetchChallenges = async () => {
+        if (!token) return;
 
-                if (response.ok) {
-                    setChallenges(
-                        (data.challenges || []).filter(
-                            item => item.participation_type?.toLowerCase() === "team"
-                        )
-                    );
-                }
-            } catch (error) {
-                setMessage(error.message);
+        try {
+            const requestHeaders = {
+                Authorization: `Bearer ${token}`
+            };
+
+            const [challengeResponse, registrationResponse] =
+                await Promise.all([
+                    fetch(`${API_BASE_URL}/challenges`, {
+                        headers: requestHeaders
+                    }),
+                    fetch(`${API_BASE_URL}/registrations/my`, {
+                        headers: requestHeaders
+                    })
+                ]);
+
+            const challengeData = await challengeResponse.json();
+            const registrationData = await registrationResponse.json();
+
+            if (!challengeResponse.ok) {
+                throw new Error(
+                    challengeData.message || "Failed to fetch challenges"
+                );
             }
-        };
 
-        fetchChallenges();
-    }, []);
+            if (!registrationResponse.ok) {
+                throw new Error(
+                    registrationData.message || "Failed to fetch registrations"
+                );
+            }
+
+            // Get IDs of TEAM challenges joined by the logged-in user
+            const joinedTeamChallengeIds = new Set(
+                (registrationData.registrations || [])
+                    .filter(
+                        registration =>
+                            registration.participation_type?.toLowerCase() === "team"
+                    )
+                    .map(registration => Number(registration.challenge_id))
+            );
+
+            // Show only joined TEAM challenges
+            const eligibleChallenges = (
+                challengeData.challenges || []
+            ).filter(
+                challenge =>
+                    challenge.participation_type?.toLowerCase() === "team" &&
+                    joinedTeamChallengeIds.has(Number(challenge.challenge_id))
+            );
+
+            setChallenges(eligibleChallenges);
+
+        } catch (error) {
+            console.error("Error fetching challenges:", error);
+            setMessage(error.message);
+        }
+    };
+
+    fetchChallenges();
+}, [token]);
 
     const fetchTeams = async (challengeId) => {
         if (!challengeId) return;

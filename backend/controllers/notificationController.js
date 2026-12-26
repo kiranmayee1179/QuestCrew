@@ -37,11 +37,11 @@ const markNotificationRead = async (req, res) => {
         const userId = req.user.userId;
         const { id } = req.params;
 
-        const notification = await Notification.findOneAndUpdate(
-            { _id: id, userId },
-            { isRead: true },
-            { new: true }
-        );
+      const notification = await Notification.findOneAndUpdate(
+    { _id: id, userId },
+    { isRead: true },
+    { returnDocument: "after" }
+);
 
         if (!notification) {
             return res.status(404).json({

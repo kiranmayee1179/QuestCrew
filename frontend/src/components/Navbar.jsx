@@ -17,13 +17,13 @@ import {
     Star,
     BellRing,
     CheckCheck,
-    LoaderCircle
+    LoaderCircle,
+    Flame
 } from "lucide-react";
 
 import { AuthContext } from "../context/AuthContext";
+import API_BASE_URL from "../services/api";
 import Logo from "./Logo";
-
-const API_BASE_URL = "http://localhost:5000/api";
 
 function Navbar() {
     const { user, logout } = useContext(AuthContext);
@@ -35,6 +35,9 @@ function Navbar() {
     const [unreadCount, setUnreadCount] = useState(0);
     const [loadingNotifications, setLoadingNotifications] = useState(false);
 
+    // Daily streak
+    const [currentStreak, setCurrentStreak] = useState(0);
+
     const dropdownRef = useRef(null);
     const notificationRef = useRef(null);
 
@@ -42,6 +45,7 @@ function Navbar() {
         localStorage.getItem("token") ||
         localStorage.getItem("accessToken");
 
+    // Fetch notifications
     const fetchNotifications = useCallback(async () => {
         if (!token) return;
 
@@ -61,7 +65,9 @@ function Navbar() {
             const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(data.message || "Unable to load notifications");
+                throw new Error(
+                    data.message || "Unable to load notifications"
+                );
             }
 
             setNotifications(data.notifications || []);
@@ -74,14 +80,50 @@ function Navbar() {
         }
     }, [token]);
 
+    // Fetch daily streak
+    const fetchStreak = useCallback(async () => {
+        if (!token) return;
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/streaks/my`,
+                {
+                    method: "GET",
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Unable to load streak"
+                );
+            }
+
+            setCurrentStreak(data.currentStreak ?? 0);
+
+        } catch (error) {
+            console.error("Streak fetch error:", error.message);
+        }
+    }, [token]);
+
+    // Refresh notifications and streak periodically
     useEffect(() => {
         fetchNotifications();
+        fetchStreak();
 
-        const interval = setInterval(fetchNotifications, 15000);
+        const interval = setInterval(() => {
+            fetchNotifications();
+            fetchStreak();
+        }, 15000);
 
         return () => clearInterval(interval);
-    }, [fetchNotifications]);
+    }, [fetchNotifications, fetchStreak]);
 
+    // Close dropdowns when clicking outside
     useEffect(() => {
         const handleOutsideClick = (event) => {
             if (
@@ -117,6 +159,7 @@ function Navbar() {
         navigate("/");
     };
 
+    // Mark one notification as read
     const markAsRead = async (notificationId) => {
         try {
             const response = await fetch(
@@ -132,7 +175,9 @@ function Navbar() {
             const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(data.message || "Unable to update notification");
+                throw new Error(
+                    data.message || "Unable to update notification"
+                );
             }
 
             setNotifications((previous) =>
@@ -143,13 +188,19 @@ function Navbar() {
                 )
             );
 
-            setUnreadCount((previous) => Math.max(0, previous - 1));
+            setUnreadCount((previous) =>
+                Math.max(0, previous - 1)
+            );
 
         } catch (error) {
-            console.error("Mark notification read error:", error.message);
+            console.error(
+                "Mark notification read error:",
+                error.message
+            );
         }
     };
 
+    // Mark all notifications as read
     const markAllAsRead = async () => {
         try {
             const response = await fetch(
@@ -165,7 +216,9 @@ function Navbar() {
             const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(data.message || "Unable to update notifications");
+                throw new Error(
+                    data.message || "Unable to update notifications"
+                );
             }
 
             setNotifications((previous) =>
@@ -178,7 +231,10 @@ function Navbar() {
             setUnreadCount(0);
 
         } catch (error) {
-            console.error("Mark all notifications error:", error.message);
+            console.error(
+                "Mark all notifications error:",
+                error.message
+            );
         }
     };
 
@@ -207,16 +263,26 @@ function Navbar() {
         }
     };
 
-    const formatNotificationDate = (date) => {
-        const notificationDate = new Date(date);
 
-        return notificationDate.toLocaleString("en-IN", {
-            day: "numeric",
-            month: "short",
-            hour: "2-digit",
-            minute: "2-digit"
-        });
-    };
+const formatNotificationDate = (date) => {
+    if (!date) return "";
+
+    const notificationDate = new Date(date);
+
+    if (isNaN(notificationDate.getTime())) {
+        return "";
+    }
+
+    return notificationDate.toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+    });
+};
 
     return (
         <nav className="navbar">
@@ -232,6 +298,16 @@ function Navbar() {
                     <span>Keep achieving!</span>
                 </div>
 
+                {/* DAILY STREAK */}
+                <div
+                    className="navbar-streak"
+                    title={`${currentStreak} consecutive day${currentStreak === 1 ? "" : "s"} streak`}
+                    aria-label={`Current streak: ${currentStreak} days`}
+                >
+                    <Flame size={19} />
+                    <span>{currentStreak}</span>
+                </div>
+
                 {/* NOTIFICATIONS */}
                 <div
                     className="navbar-notification-wrapper"
@@ -245,7 +321,10 @@ function Navbar() {
                         onClick={() => {
                             setNotificationOpen(!notificationOpen);
                             setOpen(false);
-                            if (!notificationOpen) fetchNotifications();
+
+                            if (!notificationOpen) {
+                                fetchNotifications();
+                            }
                         }}
                     >
                         <Bell size={20} />
@@ -284,39 +363,62 @@ function Navbar() {
 
                             <div className="notification-list">
 
-                                {loadingNotifications && notifications.length === 0 ? (
+                                {loadingNotifications &&
+                                notifications.length === 0 ? (
                                     <div className="notification-empty">
-                                        <LoaderCircle size={25} className="notification-spinner" />
+                                        <LoaderCircle
+                                            size={25}
+                                            className="notification-spinner"
+                                        />
                                         <p>Loading notifications...</p>
                                     </div>
                                 ) : notifications.length === 0 ? (
                                     <div className="notification-empty">
                                         <Bell size={30} />
                                         <h4>No notifications yet</h4>
-                                        <p>Updates from your challenges will appear here.</p>
+                                        <p>
+                                            Updates from your challenges
+                                            will appear here.
+                                        </p>
                                     </div>
                                 ) : (
                                     notifications.map((notification) => (
                                         <div
                                             key={notification._id}
                                             className={`notification-item ${
-                                                notification.isRead ? "read" : "unread"
+                                                notification.isRead
+                                                    ? "read"
+                                                    : "unread"
                                             }`}
                                             onClick={() => {
                                                 if (!notification.isRead) {
-                                                    markAsRead(notification._id);
+                                                    markAsRead(
+                                                        notification._id
+                                                    );
                                                 }
                                             }}
                                         >
-                                            <div className={`notification-icon notification-${notification.type.toLowerCase()}`}>
-                                                {getNotificationIcon(notification.type)}
+                                            <div
+                                                className={`notification-icon notification-${notification.type.toLowerCase()}`}
+                                            >
+                                                {getNotificationIcon(
+                                                    notification.type
+                                                )}
                                             </div>
 
                                             <div className="notification-content">
-                                                <h4>{notification.title}</h4>
-                                                <p>{notification.message}</p>
+                                                <h4>
+                                                    {notification.title}
+                                                </h4>
+
+                                                <p>
+                                                    {notification.message}
+                                                </p>
+
                                                 <small>
-                                                    {formatNotificationDate(notification.createdAt)}
+                                                    {formatNotificationDate(
+                                                        notification.createdAt
+                                                    )}
                                                 </small>
                                             </div>
 
@@ -330,7 +432,9 @@ function Navbar() {
                             </div>
 
                             <div className="notification-footer">
-                                <span>Showing your latest notifications</span>
+                                <span>
+                                    Showing your latest notifications
+                                </span>
                             </div>
 
                         </div>
@@ -340,7 +444,10 @@ function Navbar() {
                 <div className="navbar-divider"></div>
 
                 {/* PROFILE DROPDOWN */}
-                <div className="profile-dropdown" ref={dropdownRef}>
+                <div
+                    className="profile-dropdown"
+                    ref={dropdownRef}
+                >
 
                     <button
                         className="profile-trigger"
@@ -376,7 +483,9 @@ function Navbar() {
 
                                 <div>
                                     <h4>{user?.name || "User"}</h4>
-                                    <p>{user?.email || "QuestCrew Member"}</p>
+                                    <p>
+                                        {user?.email || "QuestCrew Member"}
+                                    </p>
                                 </div>
                             </div>
 
@@ -384,7 +493,9 @@ function Navbar() {
 
                             <button
                                 className="profile-menu-item"
-                                onClick={() => handleNavigation("/profile")}
+                                onClick={() =>
+                                    handleNavigation("/profile")
+                                }
                             >
                                 <UserRound size={18} />
                                 <span>My Profile</span>
@@ -392,7 +503,9 @@ function Navbar() {
 
                             <button
                                 className="profile-menu-item"
-                                onClick={() => handleNavigation("/settings")}
+                                onClick={() =>
+                                    handleNavigation("/settings")
+                                }
                             >
                                 <Settings size={18} />
                                 <span>Settings</span>

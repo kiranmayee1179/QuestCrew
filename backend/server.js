@@ -26,13 +26,14 @@ const activityRoutes = require("./routes/activityRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const reportRoutes = require("./routes/reportRoutes");
+const streakRoutes = require("./routes/streakRoutes");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-// API Routes
+// API ROUTES
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/challenges", challengeRoutes);
@@ -47,15 +48,16 @@ app.use("/api/activities", activityRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/streaks", streakRoutes);
 
 let db;
 
-// Welcome route
+// WELCOME ROUTE
 app.get("/", (req, res) => {
     res.send("Welcome to QuestCrew Backend!");
 });
 
-// Health check route
+// HEALTH CHECK
 app.get("/api/health", (req, res) => {
     res.json({
         status: "success",
@@ -63,13 +65,14 @@ app.get("/api/health", (req, res) => {
     });
 });
 
-// Start server
+// START SERVER
 const startServer = async () => {
     try {
-        // Connect SQLite
+        // CONNECT DATABASE
         db = await connectSQLite();
         app.locals.db = db;
 
+        // LOAD DATABASE SCHEMA
         const schemaPath = path.join(
             __dirname,
             "database",
@@ -77,14 +80,35 @@ const startServer = async () => {
         );
 
         const schema = fs.readFileSync(schemaPath, "utf8");
+
         await db.exec(schema);
 
-        console.log("SQLite tables created successfully!");
+        console.log("Database schema initialized successfully!");
 
-        // Connect MongoDB
+        // AVATAR COLUMN MIGRATION
+        // Check actual table structure before adding column
+        const userColumns = await db.all(
+            "PRAGMA table_info(Users)"
+        );
+
+        const hasAvatarColumn = userColumns.some(
+            column => column.name === "avatar_id"
+        );
+
+        if (!hasAvatarColumn) {
+            await db.run(
+                "ALTER TABLE Users ADD COLUMN avatar_id TEXT DEFAULT 'avatar_01'"
+            );
+
+            console.log("Avatar column added successfully!");
+        } else {
+            console.log("Avatar column already exists!");
+        }
+
+        // CONNECT MONGODB
         await connectMongo();
 
-        // Start Express server
+        // START EXPRESS SERVER
         const PORT = process.env.PORT || 5000;
 
         app.listen(PORT, () => {
